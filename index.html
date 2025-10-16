@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MIPAIS — Ecommerce Tienda Joyería</title>
+  <meta name="description" content="MIPAIS - Tienda de joyería demo: catálogo, filtro, carrito, PayPal sandbox y persistencia local." />
+  <style>
+    /* ========== BRANDING / THEME (Edita si quieres) ========== */
+    :root{
+      --bg: #fffafb;        /* fondo general (rosado muy suave) */
+      --panel: #fff;        /* paneles blancos */
+      --accent: #e75480;    /* rosado principal */
+      --accent-600: #c7436c;/* rosado oscuro */
+      --muted: #6b6b6b;     /* texto secundario */
+      --border: #eae2e6;
+      --black: #111;
+      --shadow: 0 6px 18px rgba(0,0,0,0.08);
+      --radius: 12px;
+      --font: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      font-family: var(--font);
+      margin:0;
+      background:var(--bg);
+      color:var(--black);
+      padding:22px;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      line-height:1.35;
+    }
+
+    /* Layout */
+    .wrap{max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1fr 360px;gap:22px;align-items:start}
+    header{grid-column:1 / -1;background:linear-gradient(90deg,#fff 0%, #fff8fb 100%);padding:18px;border-radius:14px;border:1px solid var(--border);display:flex;gap:16px;align-items:center;box-shadow:var(--shadow)}
+    .brand{display:flex;flex-direction:column}
+    .brand h1{margin:0;color:var(--accent);font-size:1.5rem;letter-spacing:0.6px}
+    .brand p{margin:4px 0 0;color:var(--muted);font-size:0.95rem}
+
+    /* Toolbar / filtros */
+    .toolbar{display:flex;gap:10px;align-items:center;margin-left:auto}
+    label{font-weight:600;color:var(--muted);font-size:0.95rem}
+    select, .btn {
+      padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--panel);
+      cursor:pointer;font-weight:600;
+    }
+    .btn{background:var(--accent);color:#fff;border:none}
+    .btn.ghost{background:transparent;color:var(--accent);border:1px dashed var(--accent)}
+
+    /* Productos grid */
+    main{grid-column:1 / 2}
+    #productos{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:18px}
+    .producto{
+      background:var(--panel);border-radius:var(--radius);padding:12px;border:1px solid var(--border);
+      display:flex;flex-direction:column;justify-content:space-between;box-shadow:var(--shadow)
+    }
+    .producto img{width:100%;height:200px;object-fit:cover;border-radius:8px;border:1px solid rgba(0,0,0,0.04)}
+    .producto h3{margin:10px 0 6px;font-size:1.02rem;color:var(--black)}
+    .producto p{margin:0;color:var(--muted);font-weight:600}
+    .producto .card-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+    .producto button{padding:8px 10px;border-radius:8px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:700}
+
+    /* Carrito (columna derecha) */
+    aside.carrito{
+      background:var(--panel);border-radius:14px;padding:16px;border:1px solid var(--border);
+      height:fit-content;box-shadow:var(--shadow)
+    }
+    .carrito h2{margin:0 0 8px;color:var(--accent)}
+    .carrito p.small{margin:0;color:var(--muted);font-size:0.95rem}
+    #lista-carrito{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:8px}
+    #lista-carrito li{
+      display:flex;align-items:center;justify-content:space-between;gap:10px;
+      background:#fff;border-radius:10px;padding:10px;border:1px solid var(--border)
+    }
+    .item-left{display:flex;gap:10px;align-items:center}
+    .item-left img{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid rgba(0,0,0,0.04)}
+    .item-meta{font-size:0.95rem}
+    .qty{display:flex;align-items:center;gap:8px}
+    .qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:transparent;cursor:pointer;font-weight:700}
+    .remove{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:0.95rem;padding:6px}
+
+    .totales{margin-top:12px;border-top:1px dashed var(--border);padding-top:12px}
+    .totales p{display:flex;justify-content:space-between;margin:6px 0;font-weight:700}
+    .totales .muted{font-weight:600;color:var(--muted);font-size:0.95rem}
+
+    .acciones{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+    .vaciar{background:#111;color:#fff;padding:10px 12px;border-radius:8px;border:none;cursor:pointer}
+    .finalizar{background:var(--accent-600);color:#fff;padding:10px 12px;border-radius:8px;border:none;cursor:pointer}
+
+    .pago{margin-top:12px;padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fff8fb);border:1px solid var(--border)}
+    .hint{font-size:0.9rem;color:var(--muted);padding:8px;margin-top:10px;border-radius:8px}
+
+    /* Responsive */
+    @media (max-width:980px){
+      .wrap{grid-template-columns:1fr; padding-bottom:40px}
+      aside.carrito{order:2}
+      main{order:1}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="application">
+    <header role="banner" aria-label="Cabecera tienda">
+      <div class="brand" aria-hidden="false">
+        <h1>💍 MIPAIS — Tienda Joyería</h1>
+        <p>Joyas seleccionadas — Calidad y estilo local</p>
+      </div>
+
+      <div class="toolbar" role="region" aria-label="Controles">
+        <label for="categoria" hidden>Filtrar</label>
+        <select id="categoria" aria-label="Filtrar por categoría">
+          <option value="todos">Todas</option>
+          <option value="Anillos">Anillos</option>
+          <option value="Collares">Collares</option>
+          <option value="Pulseras">Pulseras</option>
+          <option value="Cadenas">Cadenas</option>
+          <option value="Candongas">Candongas</option>
+        </select>
+        <button id="iaButton" class="btn ghost" title="Asistente IA">Asistente IA 💡</button>
+        <button id="btn-reset" class="btn" title="Restablecer filtro">Restablecer</button>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" aria-live="polite">
+      <section id="productos" aria-label="Listado de productos"></section>
+      <div id="hints-vacios" class="hint" style="display:none">
+        👋 Aún no hay productos en el catálogo. Edita el array <code>productos</code> en el script para agregar Ítems.
+      </div>
+    </main>
+
+    <aside class="carrito" aria-label="Carrito de compras">
+      <h2>🧾 Carrito</h2>
+      <p class="small">Productos en carrito: <strong id="cantidad-carrito">0</strong></p>
+
+      <ul id="lista-carrito" aria-live="polite"></ul>
+
+      <div class="totales" aria-hidden="false">
+        <p class="muted">Subtotal: <span id="subtotal-text">$0</span></p>
+        <p class="muted">Descuento: <span id="descuento-text">$0</span></p>
+        <p class="muted">Impuestos: <span id="impuestos-text">$0</span></p>
+        <p style="font-size:1.05rem">Total: <strong id="total-text">$0</strong></p>
+      </div>
+
+      <div class="acciones">
+        <button id="btn-vaciar" class="vaciar" type="button">🗑 Vaciar</button>
+        <button id="btn-finalizar" class="finalizar" type="button">✅ Finalizar</button>
+      </div>
+
+      <div class="pago" aria-label="Métodos de pago">
+        <h3 style="margin:0 0 8px">💳 Método de pago</h3>
+        <div id="paypal-button-container" style="display:none"></div>
+        <button id="pagarTarjeta" class="btn" style="margin-top:8px">💳 Pagar con Tarjeta (simulado)</button>
+        <p class="hint">⚠️ PayPal en modo <strong>sandbox</strong>. Para pruebas cambia el client-id en el script de PayPal si deseas usar tu sandbox.</p>
+        <div id="confirm" style="margin-top:8px;display:none" class="hint"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- PayPal SDK (sandbox 'sb' por defecto). Reemplaza 'sb' por tu client-id al pasar a pruebas/producción -->
+  <script src="https://www.paypal.com/sdk/js?client-id=sb&currency=USD&components=buttons" async></script>
+
+  <script>
+    /**
+     * MIPAIS - Tienda Joyería (archivo único)
+     * - Carrito con Map()
+     * - Render dinámico desde array productos
+     * - Filtro por categoría (#categoria)
+     * - Totales con Intl.NumberFormat
+     * - Persistencia localStorage
+     * - PayPal sandbox condicional (solo cuando total > 0)
+     * - Pago con tarjeta simulado
+     *
+     * Edita: MONEDA, LOCALE, TAX_RATE y el array `productos`.
+     */
+
+    /* ========== CONFIG ========== */
+    const MONEDA = 'COP';          // 'COP' o 'USD'
+    const LOCALE = 'es-CO';        // Para Intl.NumberFormat
+    const TAX_RATE = 0.00;         // e.g., 0.19 para IVA 19%
+    const DESCUENTO_FIJO = 0;      // descuento fijo en misma moneda (0 para desactivar)
+    const USD_CONVERSION = 4000;   // valor aproximado COP -> USD (para PayPal). Ajusta si necesitas otra tasa.
+
+    /* ========== DATASET (Edítalo) ========== */
+    const productos = [
+      { id: 1, nombre: "Anillo Solitario Oro", precio: 650000, categoria: "Anillos", img: "https://laguacajoyeros.com/cdn/shop/files/joyasparamujerorode18k-126.jpg?v=1739914736&width=800" },
+      { id: 2, nombre: "Collar Corazón Plata", precio: 350000, categoria: "Collares", img: "https://cdn-media.glamira.com/media/catalog/category/product_image_top_banner_colliers.jpg" },
+      { id: 3, nombre: "Pulsera Watson Elegance", precio: 300000, categoria: "Pulseras", img: "https://cdn-media.glamira.com/media/product/newgeneration/view/1/sku/15061watson/alloycolour/yellow/accent/black.jpg" },
+      { id: 4, nombre: "Cadena Tejido Especial", precio: 280000, categoria: "Cadenas", img: "https://static.wixstatic.com/media/302ef5_82789a0bc5c8486f99b74192be04190b~mv2.jpg/v1/fill/w_480,h_480,al_c,q_80/302ef5_82789a0bc5c8486f99b74192be04190b~mv2.jpg" },
+      { id: 5, nombre: "Candongas Combinadas", precio: 500000, categoria: "Candongas", img: "https://www.joyeriacaracas.co/cdn/shop/files/Candongas-combinadas-_-Esmeraldas-1.png?v=1721859401" },
+      { id: 6, nombre: "Anillo Promise Plata", precio: 420000, categoria: "Anillos", img: "https://via.placeholder.com/800x600?text=Anillo+Promise" },
+      { id: 7, nombre: "Collar Minimal Gold", precio: 220000, categoria: "Collares", img: "https://via.placeholder.com/800x600?text=Collar+Minimal" },
+      { id: 8, nombre: "Pulsera Duo Charm", precio: 180000, categoria: "Pulseras", img: "https://via.placeholder.com/800x600?text=Pulsera+Duo" }
+    ];
+
+    /* ========== STATE & SELECTORS ========== */
+    let carrito = new Map();
+
+    const $ = {
+      contProds: document.getElementById('productos'),
+      selectCat: document.getElementById('categoria'),
+      iaBtn: document.getElementById('iaButton'),
+      btnReset: document.getElementById('btn-reset'),
+      lista: document.getElementById('lista-carrito'),
+      subtotal: document.getElementById('subtotal-text'),
+      impuestos: document.getElementById('impuestos-text'),
+      descuento: document.getElementById('descuento-text'),
+      total: document.getElementById('total-text'),
+      cantidad: document.getElementById('cantidad-carrito'),
+      btnVaciar: document.getElementById('btn-vaciar'),
+      btnFinal: document.getElementById('btn-finalizar'),
+      paypalContainer: document.getElementById('paypal-button-container'),
+      pagarTarjeta: document.getElementById('pagarTarjeta'),
+      hints: document.getElementById('hints-vacios'),
+      confirmBox: document.getElementById('confirm')
+    };
+
+    const money = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: MONEDA });
+
+    /* ========== RENDER DE PRODUCTOS ========== */
+    function renderProductos(list = productos) {
+      $.contProds.innerHTML = '';
+      if (!Array.isArray(list) || list.length === 0) {
+        $.hints.style.display = 'block';
+        $.contProds.innerHTML = '';
+        return;
+      } else {
+        $.hints.style.display = 'none';
+      }
+
+      list.forEach(p => {
+        const el = document.createElement('article');
+        el.className = 'producto';
+        el.innerHTML = `
+          <div>
+            <img src="${p.img}" alt="${p.nombre}">
+            <h3>${p.nombre}</h3>
+            <p>Precio: <strong>${money.format(Number(p.precio||0))}</strong></p>
+          </div>
+          <div class="card-foot">
+            <button class="add-btn" data-id="${p.id}">Agregar</button>
+            <small style="color:var(--muted)">${p.categoria}</small>
+          </div>
+        `;
+        // fallback imagen
+        el.querySelector('img').addEventListener('error', (e) => {
+          e.target.src = 'https://via.placeholder.com/600x400?text=Imagen+no+disponible';
+          e.target.alt = p.nombre + ' (imagen no disponible)';
+        });
+        $.contProds.appendChild(el);
+      });
+    }
+
+    /* ========== FILTRO ========== */
+    function filtrar() {
+      const cat = $.selectCat.value;
+      localStorage.setItem('mipais_filtro', cat);
+      const data = cat === 'todos' ? productos : productos.filter(x => String(x.categoria) === cat);
+      renderProductos(data);
+    }
+
+    function cargarFiltro() {
+      const f = localStorage.getItem('mipais_filtro');
+      if (f) $.selectCat.value = f;
+    }
+
+    /* ========== CARRITO & PERSISTENCIA ========== */
+    const STORAGE_KEY = 'mipais_carrito_v1';
+
+    function persist() {
+      // Guardamos como array de entries para recuperar Map
+      const arr = Array.from(carrito.entries());
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+    function load() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const arr = JSON.parse(raw);
+        carrito = new Map(arr);
+      } catch (e) {
+        console.warn('Error leyendo carrito localStorage', e);
+      }
+    }
+
+    /* ========== TOTALES ========== */
+    function calcularTotales() {
+      let subtotal = 0;
+      let cantidad = 0;
+      for (const [, item] of carrito) {
+        subtotal += Number(item.precio || 0) * Number(item.cantidad || 0);
+        cantidad += Number(item.cantidad || 0);
+      }
+      const descuento = Math.min(DESCUENTO_FIJO, subtotal);
+      const base = subtotal - descuento;
+      const impuestos = +(base * TAX_RATE).toFixed(2);
+      const total = +(base + impuestos).toFixed(2);
+      return { subtotal, descuento, impuestos, total, cantidad };
+    }
+
+    function pintarCarrito() {
+      $.lista.innerHTML = '';
+      if (carrito.size === 0) {
+        $.lista.innerHTML = '<li style="text-align:center;color:var(--muted)">Carrito vacío</li>';
+      } else {
+        for (const [id, it] of carrito) {
+          const li = document.createElement('li');
+          li.innerHTML = `
+            <div class="item-left">
+              <img src="${it.img}" alt="${it.nombre}">
+              <div class="item-meta">
+                <div style="font-weight:700">${it.nombre}</div>
+                <div style="font-size:0.95rem;color:var(--muted)">${money.format(it.precio)} </div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="qty">
+                <button data-dec="${id}" aria-label="Disminuir">−</button>
+                <span style="min-width:18px;text-align:center">${it.cantidad}</span>
+                <button data-inc="${id}" aria-label="Aumentar">+</button>
+              </div>
+              <button class="remove" data-del="${id}" title="Eliminar">❌</button>
+            </div>
+          `;
+          // fallback imagen pequeño
+          li.querySelector('img')?.addEventListener('error', e => {
+            e.target.src = 'https://via.placeholder.com/80x80?text=Foto';
+            e.target.alt = it.nombre + ' (imagen no disponible)';
+          });
+          $.lista.appendChild(li);
+        }
+      }
+
+      const { subtotal, descuento, impuestos, total, cantidad } = calcularTotales();
+      $.subtotal.textContent = money.format(subtotal);
+      $.descuento.textContent = money.format(descuento);
+      $.impuestos.textContent = money.format(impuestos);
+      $.total.textContent = money.format(total);
+      $.cantidad.textContent = String(cantidad);
+
+      // Mostrar PayPal solo si total > 0
+      $.paypalContainer.style.display = total > 0 ? 'block' : 'none';
+      // Render PayPal buttons (o actualizarlos) según total
+      renderPayPal(total);
+    }
+
+    /* ========== OPERACIONES CARRITO (Map) ========== */
+    function addToCart(id, qty = 1) {
+      const p = productos.find(x => x.id === id);
+      if (!p) return alert('Producto no encontrado (ver array productos).');
+      const existing = carrito.get(String(id));
+      if (existing) {
+        existing.cantidad = Number(existing.cantidad) + Number(qty);
+        carrito.set(String(id), existing);
+      } else {
+        carrito.set(String(id), { ...p, cantidad: Number(qty) });
+      }
+      persist(); pintarCarrito();
+    }
+    function inc(id) { addToCart(id, 1); }
+    function dec(id) {
+      const it = carrito.get(String(id));
+      if (!it) return;
+      it.cantidad = Number(it.cantidad) - 1;
+      if (it.cantidad <= 0) carrito.delete(String(id));
+      else carrito.set(String(id), it);
+      persist(); pintarCarrito();
+    }
+    function del(id) {
+      carrito.delete(String(id));
+      persist(); pintarCarrito();
+    }
+
+    /* ========== PAYPAL (Sandbox) ========== */
+    // Control simple para no volver a renderizar si total no cambia
+    let lastRenderedPaypalTotal = null;
+    function renderPayPal(totalCOP) {
+      // si paypal aún no cargó, lo intentamos más tarde
+      if (!window.paypal) {
+        // no hacemos nada; la SDK cargará y podrás darle click nuevamente
+        return;
+      }
+      // convertir COP -> USD para PayPal (simple aproximación)
+      const totalUSD = (totalCOP / USD_CONVERSION);
+      // si total es 0 limpamos
+      if (totalCOP <= 0) {
+        lastRenderedPaypalTotal = null;
+        $.paypalContainer.innerHTML = '';
+        return;
+      }
+      // si ya renderizamos para este total, no hacer nada
+      if (lastRenderedPaypalTotal === totalCOP && $.paypalContainer.childElementCount > 0) return;
+
+      lastRenderedPaypalTotal = totalCOP;
+      $.paypalContainer.innerHTML = ''; // limpiamos
+
+      window.paypal.Buttons({
+        style: { layout: 'vertical', color: 'gold', shape: 'rect', label: 'pay' },
+        createOrder: function(data, actions) {
+          return actions.order.create({
+            purchase_units: [{
+              amount: {
+                value: totalUSD.toFixed(2),
+                currency_code: 'USD'
+              },
+              description: 'Compra MIPAIS - Tienda Joyería'
+            }]
+          });
+        },
+        onApprove: function(data, actions) {
+          return actions.order.capture().then(function(details) {
+            // aquí se podría enviar la orden al backend; en demo alertamos y limpiamos carrito
+            $.confirmBox.style.display = 'block';
+            $.confirmBox.textContent = `Pago exitoso: ID ${details.id || '(sin id)'} — Gracias ${details.payer?.name?.given_name || 'cliente'}`;
+            carrito.clear(); persist(); pintarCarrito();
+          });
+        },
+        onError: function(err) {
+          console.error('PayPal error', err);
+          alert('Error en el pago con PayPal. Reintenta.');
+        }
+      }).render('#paypal-button-container');
+    }
+
+    /* ========== PAGO TARJETA SIMULADO ========== */
+    function pagarTarjetaSimulado() {
+      const { total } = calcularTotales();
+      if (total <= 0) return alert('El carrito está vacío.');
+      const nombre = prompt('Nombre en la tarjeta (simulado):');
+      if (!nombre) return alert('Pago cancelado.');
+      // simulamos procesamiento
+      setTimeout(() => {
+        $.confirmBox.style.display = 'block';
+        $.confirmBox.textContent = `Pago con tarjeta simulado exitoso — Monto: ${money.format(total)} — Cliente: ${nombre}`;
+        carrito.clear(); persist(); pintarCarrito();
+      }, 700);
+    }
+
+    /* ========== EVENTOS (Delegación) ========== */
+    document.addEventListener('click', (e) => {
+      const add = e.target.closest('[data-id]');
+      if (add && add.dataset.id) {
+        addToCart(Number(add.dataset.id));
+        return;
+      }
+      const incBtn = e.target.closest('[data-inc]');
+      if (incBtn) { inc(Number(incBtn.dataset.inc)); return; }
+      const decBtn = e.target.closest('[data-dec]');
+      if (decBtn) { dec(Number(decBtn.dataset.dec)); return; }
+      const delBtn = e.target.closest('[data-del]');
+      if (delBtn) { del(String(delBtn.dataset.del)); return; }
+    });
+
+    // botones con data-* específicos en lista se crean dinámicamente con atributos distintos:
+    document.addEventListener('click', (e) => {
+      if (e.target.matches('[data-add]')) addToCart(Number(e.target.dataset.add));
+      if (e.target.matches('[data-inc]')) inc(Number(e.target.dataset.inc));
+      if (e.target.matches('[data-dec]')) dec(Number(e.target.dataset.dec));
+      if (e.target.matches('[data-del]')) del(String(e.target.dataset.del));
+    });
+
+    // Delegado específico: botones dentro del carrito con atributos data-inc/data-dec/data-del
+    document.getElementById('lista-carrito').addEventListener('click', (e) => {
+      const incBtn = e.target.closest('[data-inc]');
+      const decBtn = e.target.closest('[data-dec]');
+      const delBtn = e.target.closest('[data-del]');
+      if (incBtn) inc(Number(incBtn.dataset.inc));
+      if (decBtn) dec(Number(decBtn.dataset.dec));
+      if (delBtn) del(String(delBtn.dataset.del));
+    });
+
+    // control botones
+    $.selectCat.addEventListener('change', filtrar);
+    $.iaBtn.addEventListener('click', () => {
+      const sel = $.selectCat.value;
+      if (sel === 'todos') return alert('💡 Asistente IA: selecciona una categoría para recibir sugerencias.');
+      const sugeridos = productos.filter(p => p.categoria === sel).slice(0, 3);
+      if (sugeridos.length === 0) return alert('No hay productos en esa categoría.');
+      renderProductos(sugeridos);
+      alert(`💎 Asistente IA: Mostrando hasta ${sugeridos.length} productos de "${sel}".`);
+    });
+    $.btnReset.addEventListener('click', () => {
+      $.selectCat.value = 'todos';
+      localStorage.removeItem('mipais_filtro');
+      renderProductos(productos);
+    });
+
+    $.btnVaciar.addEventListener('click', () => {
+      if (confirm('¿Vaciar todo el carrito?')) {
+        carrito.clear(); persist(); pintarCarrito();
+      }
+    });
+    $.btnFinal.addEventListener('click', () => {
+      if (carrito.size === 0) return alert('Carrito vacío.');
+      alert('Pedido confirmado (simulado). Gracias por comprar en MIPAIS.');
+      carrito.clear(); persist(); pintarCarrito();
+    });
+
+    $.pagarTarjeta.addEventListener('click', pagarTarjetaSimulado);
+
+    /* ========== INICIALIZACIÓN ========== */
+    function init() {
+      cargarFiltro();
+      renderProductos(productos);
+      load();
+      pintarCarrito();
+      // accesibilidad: focus principal
+      document.getElementById('main')?.focus({preventScroll:true});
+    }
+    init();
+
+    /* ========== UTILIDADES (adaptación para botones generados) ========== */
+    // Adaptamos la creación de botones del carrito: cuando pintamos el carrito creamos atributos data-inc etc.
+    // Para asegurar eso, sobreescribimos pintarCarrito con creación más explícita de botones:
+    (function patchPintarCarrito() {
+      const original = pintarCarrito;
+      pintarCarrito = function() {
+        $.lista.innerHTML = '';
+        if (carrito.size === 0) {
+          $.lista.innerHTML = '<li style="text-align:center;color:var(--muted)">Carrito vacío</li>';
+        } else {
+          for (const [id, it] of carrito) {
+            const li = document.createElement('li');
+
+            const left = document.createElement('div');
+            left.className = 'item-left';
+            const img = document.createElement('img');
+            img.src = it.img;
+            img.alt = it.nombre;
+            img.addEventListener('error', e => { e.target.src = 'https://via.placeholder.com/80x80?text=Foto'; });
+            const meta = document.createElement('div');
+            meta.className = 'item-meta';
+            meta.innerHTML = `<div style="font-weight:700">${it.nombre}</div><div style="font-size:0.95rem;color:var(--muted)">${money.format(it.precio)}</div>`;
+            left.appendChild(img); left.appendChild(meta);
+
+            const right = document.createElement('div');
+            right.style.display = 'flex'; right.style.alignItems = 'center'; right.style.gap = '10px';
+
+            const qty = document.createElement('div');
+            qty.className = 'qty';
+            const btnDec = document.createElement('button'); btnDec.setAttribute('data-dec', id); btnDec.textContent = '−';
+            const spanQty = document.createElement('span'); spanQty.style.minWidth='18px'; spanQty.style.textAlign='center'; spanQty.textContent = it.cantidad;
+            const btnInc = document.createElement('button'); btnInc.setAttribute('data-inc', id); btnInc.textContent = '+';
+            qty.appendChild(btnDec); qty.appendChild(spanQty); qty.appendChild(btnInc);
+
+            const btnDel = document.createElement('button'); btnDel.className='remove'; btnDel.setAttribute('data-del', id); btnDel.textContent='❌';
+
+            right.appendChild(qty); right.appendChild(btnDel);
+
+            li.appendChild(left); li.appendChild(right);
+            $.lista.appendChild(li);
+          }
+        }
+
+        const { subtotal, descuento, impuestos, total, cantidad } = calcularTotales();
+        $.subtotal.textContent = money.format(subtotal);
+        $.descuento.textContent = money.format(descuento);
+        $.impuestos.textContent = money.format(impuestos);
+        $.total.textContent = money.format(total);
+        $.cantidad.textContent = String(cantidad);
+
+        $.paypalContainer.style.display = total > 0 ? 'block' : 'none';
+        renderPayPal(total);
+      };
+    })();
+  </script>
+</body>
+</html>
